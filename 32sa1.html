@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room: Refugio 77</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuentes de Google (Fallout style) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* bg-gray-900 */
+        }
+        /* Estilo de terminal/Pip-Boy */
+        .terminal {
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            background-color: #0A0A0A;
+            color: #FFB800; /* Amber */
+            border: 3px solid #FFB800;
+            border-radius: 0.5rem;
+            box-shadow: 0 0 15px #FFB80080;
+        }
+        .terminal-text-green {
+            color: #39FF14; /* Verde neón */
+        }
+        /* Botones de respuesta */
+        .option-button {
+            display: block;
+            width: 100%;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            background-color: #4A5568; /* bg-gray-700 */
+            color: white;
+            border: 2px solid #718096; /* bg-gray-500 */
+            border-radius: 0.375rem; /* rounded-md */
+            text-align: left;
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            font-size: 1.125rem; /* text-lg */
+            transition: all 0.2s ease;
+        }
+        .option-button:hover {
+            background-color: #FFB800; /* Amber */
+            color: #1A202C;
+            border-color: #FFB800;
+        }
+        /* Display de vidas */
+        #lives-display {
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            font-size: 2rem;
+            color: #EF4444; /* text-red-500 */
+            position: fixed;
+            top: 1rem;
+            right: 2rem;
+            z-index: 100;
+            text-shadow: 0 0 5px #EF4444;
+        }
+        /* Contenedor de feedback (popup) */
+        #feedback-container {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .feedback-popup {
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.5s ease;
+        }
+        .feedback-popup.success {
+            background-color: #10B981; /* bg-emerald-500 */
+        }
+        .feedback-popup.error {
+            background-color: #EF4444; /* bg-red-500 */
+        }
+        .feedback-popup.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        /* Animación de "shake" para error */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+        /* Barra de progreso */
+        #progress-bar-inner {
+            transition: width 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Display de Vidas (Global) -->
+    <div id="lives-display"></div>
+
+    <!-- Contenedor de Feedback (Global) -->
+    <div id="feedback-container"></div>
+
+    <main class="w-full max-w-3xl">
+
+        <!-- Pantalla de Introducción -->
+        <div id="intro" class="text-center">
+            <h1 class="text-4xl md:text-5xl font-bold text-amber-400 mb-6" style="font-family: 'Share Tech Mono', monospace;">☢️ ¡ALERTA: REFUGIO 77! ☢️</h1>
+            <div class="terminal p-6 text-left text-lg terminal-text-green space-y-2">
+                <p>&gt; Despertando del criosueño...</p>
+                <p>&gt; ALERTA: Sistema de soporte vital <span class="text-red-500">FALLIDO</span>.</p>
+                <p>&gt; ALERTA: Fuga de refrigerante en el núcleo.</p>
+                <p>&gt; El Supervisor ha muerto. El protocolo de anulación de compuerta está activo.</p>
+                <p>&gt; Para escapar, debes atravesar 4 sectores y obtener el código de 4 dígitos.</p>
+                <p class="text-amber-400">&gt; Tienes 5 vidas. Los sistemas de seguridad están hostiles.</p>
+                <p class="text-amber-400">&gt; No cometas errores.</p>
+            </div>
+            <button onclick="startGame()" class="mt-8 bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-3 px-8 rounded-lg text-2xl transition duration-300 shadow-lg" style="font-family: 'Share Tech Mono', monospace;">
+                ¡ACCEDER AL SISTEMA!
+            </button>
+        </div>
+
+        <!-- Área de Juego (Preguntas) -->
+        <div id="game-area" class="hidden">
+            <h2 id="section-title" class="text-3xl font-bold text-amber-400 text-center mb-4" style="font-family: 'Share Tech Mono', monospace;"></h2>
+            
+            <!-- Barra de Progreso -->
+            <div class="w-full bg-gray-700 rounded-full h-4 mb-2 border border-amber-400">
+                <div id="progress-bar-inner" class="bg-amber-400 h-full rounded-full" style="width: 0%"></div>
+            </div>
+            <p id="progress-text" class="text-center text-amber-400 mb-6" style="font-family: 'Share Tech Mono', monospace;"></p>
+
+            <!-- Contenedor de Pregunta -->
+            <div id="question-container" class="terminal p-6">
+                <p id="question-text" class="terminal-text-green text-xl md:text-2xl mb-6"></p>
+                <div id="options-container">
+                    <!-- Botones de opción se generan dinámicamente aquí -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Puerta Final -->
+        <div id="final-door" class="hidden text-center">
+            <h2 class="text-4xl font-bold text-amber-400 mb-6" style="font-family: 'Share Tech Mono', monospace;">☣️ COMPUERTA PRINCIPAL ☣️</h2>
+            <p class="text-xl text-gray-300 mb-8">Has superado todos los sectores. Has encontrado <span id="digits-found" class="text-amber-400 font-bold"></span>. Introduce el código de 4 dígitos para escapar.</p>
+            
+            <input type="text" id="final-code-input" maxlength="4" class="w-48 text-center bg-gray-900 text-amber-400 text-5xl p-4 rounded-lg border-4 border-amber-400 tracking-[0.5em]" style="font-family: 'Share Tech Mono', monospace;">
+            
+            <button onclick="checkFinalCode()" class="mt-8 block w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-6 rounded-lg text-2xl transition duration-300 shadow-lg" style="font-family: 'Share Tech Mono', monospace;">
+                ¡DESBLOQUEAR COMPUERTA!
+            </button>
+        </div>
+
+        <!-- Pantalla de Éxito -->
+        <div id="success" class="hidden text-center">
+            <h1 class="text-4xl font-bold text-green-400 mb-6" style="font-family: 'Share Tech Mono', monospace;">¡CÓDIGO 1998 ACEPTADO!</h1>
+            <div class="terminal p-6 text-left text-lg terminal-text-green space-y-2">
+                <p>&gt; Protocolo de anulación completado.</p>
+                <p>&gt; La compuerta principal se está abriendo...</p>
+                <p>&gt; ¡Has escapado del Refugio 77!</p>
+                <p class="text-white mt-4">&gt; Felicitaciones has ganado 0,5 puntos en el examen.</p>
+            </div>
+        </div>
+
+        <!-- Pantalla de Game Over -->
+        <div id="game-over" class="hidden text-center">
+            <h1 class="text-5xl font-bold text-red-500 mb-6" style="font-family: 'Share Tech Mono', monospace;">¡HAS MUERTO!</h1>
+            <div class="terminal p-6 text-left text-lg text-red-500 space-y-2">
+                <p>&gt; ERROR DE SISTEMA...</p>
+                <p>&gt; SOPORTE VITAL: <span class="font-bold">DESCONECTADO</span>.</p>
+                <p id="death-message" class="text-xl"></p>
+                <p class="text-white mt-4">&gt; FIN DE LA PARTIDA.</p>
+            </div>
+            <button onclick="location.reload()" class="mt-8 bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-3 px-8 rounded-lg text-2xl transition duration-300 shadow-lg" style="font-family: 'Share Tech Mono', monospace;">
+                REINTENTAR
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // --- ESTADO DEL JUEGO ---
+        let lives = 5;
+        let currentSection = 0;
+        let currentQuestion = 0;
+        let digits = [];
+        const finalCode = "1998";
+
+        const deathMessages = [
+            "Has inhalado una dosis letal de gas radón. Tus pulmones se disuelven.",
+            "Una torreta automática te ha detectado. Un aluvión de balas te convierte en colador.",
+            "Has tropezado con un cable pelado. 10.000 voltios fríen tu sistema nervioso.",
+            "El sistema ha purgado el aire de la sala. Te asfixias lentamente en la oscuridad.",
+            "Un Sanguinario te ha encontrado. El final es... rápido y sucio.",
+            "Bebiste agua de un charco irradiado. La enfermedad por radiación te consume."
+        ];
+
+        // --- BASE DE DATOS DE PREGUNTAS ---
+        const sections = [
+            { // Sección 1: Radioactividad
+                name: "SECTOR 1: LABORATORIO DE RADIOLOGÍA",
+                digit: '1',
+                questions: [
+                    { q: "¿Qué tipo de radiación es un núcleo de Helio (2 protones, 2 neutrones)?", o: ["Alfa", "Beta", "Gamma"], a: "Alfa" },
+                    { q: "Una lámina fina de aluminio puede detener este tipo de radiación.", o: ["Alfa", "Beta", "Gamma"], a: "Beta" },
+                    { q: "¿Qué tipo de radiación es energía pura (un fotón de alta energía)?", o: ["Alfa", "Beta", "Gamma"], a: "Gamma" },
+                    { q: "Un grueso muro de plomo u hormigón es necesario para detener esta radiación.", o: ["Alfa", "Beta", "Gamma"], a: "Gamma" },
+                    { q: "¿Cuál es el tipo de radiación MÁS penetrante?", o: ["Alfa", "Beta", "Gamma"], a: "Gamma" },
+                    { q: "¿Cuál es el tipo de radiación MENOS penetrante (detenida por papel o la piel)?", o: ["Alfa", "Beta", "Gamma"], a: "Alfa" },
+                    { q: "Esta radiación es un electrón (o positrón) disparado a alta velocidad.", o: ["Alfa", "Beta", "Gamma"], a: "Beta" },
+                    { q: "¿Qué es la radiactividad?", o: ["Emisión de energía/partículas de un núcleo inestable", "Una reacción química con calor", "La luz del sol"], a: "Emisión de energía/partículas de un núcleo inestable" },
+                    { q: "¿Qué partícula radiactiva tiene carga eléctrica POSITIVA?", o: ["Alfa", "Beta", "Gamma (neutra)"], a: "Alfa" },
+                    { q: "¿Qué partícula radiactiva tiene carga eléctrica NEGATIVA?", o: ["Alfa", "Beta", "Gamma (neutra)"], a: "Beta" }
+                ]
+            },
+            { // Sección 2: Estructura Atómica
+                name: "SECTOR 2: TALLER ATÓMICO",
+                digit: '9',
+                questions: [
+                    { q: "¿Qué letra representa el Número Atómico?", o: ["A", "Z", "N"], a: "Z" },
+                    { q: "¿Qué letra representa el Número Másico?", o: ["A", "Z", "P"], a: "A" },
+                    { q: "El Número Atómico (Z) indica el número de...", o: ["Neutrones", "Protones", "Electrones totales"], a: "Protones" },
+                    { q: "El Número Másico (A) es la suma de...", o: ["Protones y Electrones", "Protones y Neutrones", "Neutrones y Electrones"], a: "Protones y Neutrones" },
+                    { q: "Un átomo neutro tiene el mismo número de protones que de...", o: ["Neutrones", "Isótopos", "Electrones"], a: "Electrones" },
+                    { q: "Un átomo tiene Z=6 y A=14. ¿Cuántos neutrones tiene?", o: ["6", "8", "14"], a: "8" },
+                    { q: "Un átomo tiene Z=11 (Sodio) y es neutro. ¿Cuántos electrones tiene?", o: ["11", "12", "23"], a: "11" },
+                    { q: "¿Qué partícula subatómica define la IDENTIDAD de un elemento?", o: ["Protón", "Neutrón", "Electrón"], a: "Protón" },
+                    { q: "Átomos con igual Z pero diferente A (difieren en neutrones) se llaman...", o: ["Iones", "Isótopos", "Moléculas"], a: "Isótopos" },
+                    { q: "El Carbono-12 (Z=6, A=12) y el Carbono-14 (Z=6, A=14) son...", o: ["Iones", "Isótopos", "Elementos diferentes"], a: "Isótopos" }
+                ]
+            },
+            { // Sección 3: El Mol
+                name: "SECTOR 3: ALMACÉN DE SUMINISTROS",
+                digit: '9',
+                questions: [
+                    { q: "¿Qué mide la unidad 'mol'?", o: ["Masa de una sustancia", "Cantidad de sustancia", "Volumen de un gas"], a: "Cantidad de sustancia" },
+                    { q: "¿Cómo se llama el número de partículas (átomos, moléculas) en 1 mol?", o: ["Nº Atómico", "Nº de Avogadro", "Nº Másico"], a: "Nº de Avogadro" },
+                    { q: "¿Cuál es el valor (aproximado) del Número de Avogadro?", o: ["6.022 x 10^23", "6.022 x 10^-23", "3 x 10^8"], a: "6.022 x 10^23" },
+                    { q: "1 mol de átomos de Hierro (Fe) contiene...", o: ["1 átomo de Fe", "55.8 gramos", "6.022 x 10^23 átomos de Fe"], a: "6.022 x 10^23 átomos de Fe" },
+                    { q: "¿Por qué los químicos usan la unidad 'mol'?", o: ["Es más fácil que usar gramos", "Para manejar cantidades enormes de átomos/moléculas", "Es una tradición antigua"], a: "Para manejar cantidades enormes de átomos/moléculas" },
+                    { q: "Compara 1 mol de H₂O (agua) y 1 mol de CO₂ (dióxido de carbono). Tienen...", o: ["La misma masa", "El mismo número de moléculas", "El mismo número de átomos totales"], a: "El mismo número de moléculas" },
+                    { q: "El Número de Avogadro (N_A) es una...", o: ["Constante universal", "Variable", "Unidad de masa"], a: "Constante universal" },
+                    { q: "La 'Masa Molar' de un elemento es...", o: ["La masa de 1 átomo", "La masa de 1 mol de átomos", "El número de protones"], a: "La masa de 1 mol de átomos" },
+                    { q: "Si tienes 1 mol de moléculas de O₂ (oxígeno), ¿cuántos moles de ÁTOMOS de O tienes?", o: ["1 mol", "2 moles", "6.022 x 10^23 moles"], a: "2 moles" },
+                    { q: "El concepto de 'mol' es similar al concepto de...", o: ["Un gramo", "Un litro", "Una docena (12)"], a: "Una docena (12)" }
+                ]
+            },
+            { // Sección 4: Cálculos Mol y Fisión/Fusión
+                name: "SECTOR 4: NÚCLEO DEL REACTOR",
+                digit: '8',
+                questions: [
+                    { q: "¿Cómo se llama el proceso de UNIR núcleos ligeros (como el Hidrógeno)?", o: ["Fisión", "Fusión", "Combustión"], a: "Fusión" },
+                    { q: "¿Cómo se llama el proceso de ROMPER un núcleo pesado (como el Uranio)?", o: ["Fisión", "Fusión", "Descomposición"], a: "Fisión" },
+                    { q: "¿Qué proceso nuclear da energía a las estrellas (como nuestro Sol)?", o: ["Fisión", "Fusión", "Combustión"], a: "Fusión" },
+                    { q: "¿Qué proceso usan las centrales nucleares actuales para generar electricidad?", o: ["Fisión", "Fusión", "Ambas por igual"], a: "Fisión" },
+                    { q: "¿Qué proceso genera residuos radiactivos más peligrosos y de larga duración?", o: ["Fisión", "Fusión", "Ambos por igual"], a: "Fisión" },
+                    { q: "Tienes 2 moles de átomos de Carbono (C). ¿Cuántos átomos tienes?", o: ["2 átomos", "12 átomos", "2 x (6.022 x 10^23) átomos"], a: "2 x (6.022 x 10^23) átomos" },
+                    { q: "Tienes 3.011 x 10^23 átomos de Oro (Au). ¿Cuántos moles tienes?", o: ["0.5 moles", "1 mol", "2 moles"], a: "0.5 moles" },
+                    { q: "Tienes 1 mol de H₂O. ¿Cuántos átomos de HIDRÓGENO tienes?", o: ["1 átomo", "6.022 x 10^23 átomos", "2 x (6.022 x 10^23) átomos"], a: "2 x (6.022 x 10^23) átomos" },
+                    { q: "Tienes 3 moles de moléculas de N₂. ¿Cuántos átomos de Nitrógeno (N) tienes?", o: ["3 x (6.022 x 10^23) átomos", "6 x (6.022 x 10^23) átomos", "2 átomos"], a: "6 x (6.022 x 10^23) átomos" },
+                    { q: "¿Qué proceso libera, gramo por gramo, MÁS energía?", o: ["Fisión", "Fusión", "Quemar carbón"], a: "Fusión" }
+                ]
+            }
+        ];
+
+        // --- FUNCIONES DEL JUEGO ---
+
+        /** Muestra una pantalla y oculta las demás */
+        function showScreen(screenId) {
+            ['intro', 'game-area', 'final-door', 'success', 'game-over'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        /** Actualiza el display de vidas */
+        function updateLives() {
+            document.getElementById('lives-display').innerText = '❤️'.repeat(lives);
+        }
+
+        /** Inicia el juego */
+        function startGame() {
+            lives = 5;
+            currentSection = 0;
+            currentQuestion = 0;
+            digits = [];
+            updateLives();
+            document.getElementById('lives-display').classList.remove('hidden');
+            showScreen('game-area');
+            loadQuestion();
+        }
+
+        /** Carga la pregunta actual en la UI */
+        function loadQuestion() {
+            if (currentSection >= sections.length) {
+                // Todas las secciones completadas
+                document.getElementById('digits-found').innerText = digits.join(', ');
+                showScreen('final-door');
+                return;
+            }
+
+            const sectionData = sections[currentSection];
+            const questionData = sectionData.questions[currentQuestion];
+            
+            // Actualizar títulos y progreso
+            document.getElementById('section-title').innerText = sectionData.name;
+            const progress = ((currentQuestion + 1) / sectionData.questions.length) * 100;
+            document.getElementById('progress-bar-inner').style.width = `${progress}%`;
+            document.getElementById('progress-text').innerText = `Pregunta ${currentQuestion + 1} / ${sectionData.questions.length}`;
+
+            // Cargar pregunta y opciones
+            document.getElementById('question-text').innerText = questionData.q;
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = ''; // Limpiar opciones anteriores
+
+            questionData.o.forEach(option => {
+                const button = document.createElement('button');
+                button.innerText = `> ${option}`;
+                button.classList.add('option-button');
+                // Usamos dataset para evitar problemas con comillas en el string
+                button.dataset.answer = option;
+                button.onclick = (e) => checkAnswer(e.target.dataset.answer);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        /** Comprueba la respuesta seleccionada */
+        function checkAnswer(selectedAnswer) {
+            const correctAnwer = sections[currentSection].questions[currentQuestion].a;
+
+            if (selectedAnswer === correctAnwer) {
+                // --- Respuesta Correcta ---
+                showFeedback('¡RESPUESTA CORRECTA!', 'success');
+                currentQuestion++;
+
+                if (currentQuestion >= sections[currentSection].questions.length) {
+                    // --- Sección Completada ---
+                    const digit = sections[currentSection].digit;
+                    digits.push(digit);
+                    showFeedback(`¡SECTOR ${currentSection + 1} SUPERADO! Dígito encontrado: ${digit}`, 'success', 3000);
+                    
+                    currentSection++;
+                    currentQuestion = 0;
+                    setTimeout(loadQuestion, 3100); // Esperar a que el feedback largo se vea
+                } else {
+                    // --- Siguiente Pregunta ---
+                    setTimeout(loadQuestion, 1100); // Esperar a que el feedback corto se vea
+                }
+
+            } else {
+                // --- Respuesta Incorrecta ---
+                showFeedback('¡RESPUESTA INCORRECTA! ¡Sistema de seguridad activado!', 'error');
+                loseLife();
+            }
+        }
+
+        /** Gestiona la pérdida de una vida */
+        function loseLife() {
+            if (lives > 0) {
+                lives--;
+                updateLives();
+                // Hacer vibrar la pantalla
+                document.body.classList.add('animate-shake');
+                setTimeout(() => document.body.classList.remove('animate-shake'), 500);
+
+                if (lives <= 0) {
+                    // --- Game Over ---
+                    setTimeout(gameOver, 1000);
+                }
+            }
+        }
+
+        /** Muestra la pantalla de Game Over */
+        function gameOver() {
+            document.getElementById('lives-display').classList.add('hidden');
+            const msg = deathMessages[Math.floor(Math.random() * deathMessages.length)];
+            document.getElementById('death-message').innerText = `> ${msg}`;
+            showScreen('game-over');
+        }
+
+        /** Muestra un popup de feedback */
+        function showFeedback(message, type, duration = 1000) {
+            const container = document.getElementById('feedback-container');
+            const popup = document.createElement('div');
+            popup.innerText = message;
+            popup.classList.add('feedback-popup', type);
+            container.appendChild(popup);
+
+            // Trigger animación de entrada
+            setTimeout(() => popup.classList.add('show'), 10);
+
+            // Eliminar después de la duración
+            setTimeout(() => {
+                popup.classList.remove('show');
+                setTimeout(() => popup.remove(), 500); // Esperar a que termine la anim de salida
+            }, duration);
+        }
+
+        /** Comprueba el código final */
+        function checkFinalCode() {
+            const input = document.getElementById('final-code-input').value;
+            if (input === finalCode) {
+                document.getElementById('lives-display').classList.add('hidden');
+                showScreen('success');
+            } else {
+                showFeedback('¡CÓDIGO INCORRECTO!', 'error');
+                loseLife();
+            }
+        }
+
+        // Iniciar la UI
+        updateLives();
+        showScreen('intro');
+
+    </script>
+</body>
+</html>
